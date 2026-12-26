@@ -183,7 +183,7 @@ async function analyze(){
     if(!$("text").value.trim()){$("text").focus(); throw new Error("Please enter the text.");}
     const d=await call("/api/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:$("text").value})});
     $("empty").classList.add("hidden"); $("result").classList.remove("hidden"); $("why").classList.remove("hidden");
-    $("verdict").style.setProperty("--c",COLOR[d.label]); $("label").textContent=d.label; $("advice").textContent=ADVICE[d.label];
+    $("verdict").style.setProperty("--c",COLOR[d.label]); $("label").textContent=d.label; $("advice").textContent=d.weak?"Low confidence: the evidence is weak. Please review manually.":ADVICE[d.label];
     $("cleaned").textContent=d.cleaned;
     const top=Math.max(1,...Object.values(d.scores).map(Math.abs));
     $("scores").replaceChildren(...CLASSES.map(n=>{const s=d.scores[n],w=50*Math.abs(s)/top;return bar(n,s.toFixed(2),s>=0?50:50-w,w,COLOR[n],true);}));
