@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hate Speech Detection System</title>
+<script>
+// Set the theme before the page is drawn, so it does not flash.
+let theme;
+try{theme=localStorage.getItem("theme");}catch(e){}
+document.documentElement.dataset.theme=theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
+</script>
+<style>
+:root{--bg:#0b1020;--panel:#141b31;--line:#27314f;--text:#eef1fb;--muted:#98a2c3;--accent:#7c6cff;
+ --hate:#ff5d6c;--off:#ffb547;--ok:#35d39a;--unk:#8b93ad;--field:#0d1326;--glow:#2a2260;--hover:#1b2342;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f6fc;--panel:#ffffff;--line:#d9deee;--text:#151a2e;--muted:#565f80;--accent:#5b4be0;
+ --hate:#c92a3c;--off:#9a5b00;--ok:#08775a;--unk:#5f6783;--field:#f7f8fd;--glow:#e2ddff;--hover:#ece9ff;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 85% -10%,var(--glow) 0,transparent 60%),var(--bg);color:var(--text);font:15px/1.55 system-ui,"Segoe UI",sans-serif;min-height:100vh}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 50px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#7c6cff,#35c6ff);display:grid;place-items:center;font-size:24px}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%;min-width:0}
+.brand{min-width:0}
+h1{font-size:22px;margin:0} h2{font-size:16px;margin:0 0 14px} .muted{color:var(--muted)} small{font-size:13px}
+nav{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);padding:5px;border-radius:14px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:0;color:var(--text);background:none;padding:9px 16px;border-radius:10px}
+nav button.on,.primary{background:linear-gradient(135deg,#7c6cff,#5b8dff);color:#fff;font-weight:600}
+.ghost{border:1px solid var(--line);color:var(--muted);padding:6px 12px;font-size:13px}
+button:disabled{opacity:.5;cursor:wait}
+.view{display:none;margin-top:24px}.view.on{display:block}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;min-width:0}
+.split{grid-template-columns:280px minmax(0,1fr)}
+#rows td:first-child{overflow-wrap:anywhere}
+.stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+textarea{width:100%;min-height:150px;resize:vertical;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;font:inherit}
+textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.verdict{border-radius:14px;padding:18px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.verdict b{display:block;font-size:26px;color:var(--c)}
+.bar{display:grid;grid-template-columns:135px 1fr 58px;gap:10px;align-items:center;margin:11px 0;font-size:13px}
+.track{height:10px;background:var(--field);border-radius:9px;position:relative;overflow:hidden}
+.fill{position:absolute;top:0;bottom:0;border-radius:9px;transition:width .5s}
+.mid{position:absolute;left:50%;top:0;bottom:0;border-left:1px solid var(--muted)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:4px 11px;border-radius:20px;font-size:13px;border:1px solid var(--c);color:var(--c);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;border-top:3px solid var(--c,var(--accent))}
+.stat b{display:block;font-size:28px}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:30px;text-align:center;cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--hover)}
+.drop input{display:block;margin:12px auto 0;max-width:100%}
+.scroll{overflow:auto;max-height:420px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)} th{color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--panel)}
+td.cell{text-align:center;font-weight:600}
+.donut{width:170px;height:170px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center}
+.donut div{width:112px;height:112px;border-radius:50%;background:var(--panel);display:grid;place-items:center;text-align:center;font-size:24px;font-weight:700}
+.error{color:var(--hate);margin-top:10px;min-height:1em}
+.hidden{display:none}
+#legend .bar{grid-template-columns:125px 1fr 36px;gap:6px}
+@media(max-width:780px){.grid,.split{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:1fr 1fr}.bar{grid-template-columns:105px 1fr 50px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo">&#128737;</div>
+    <div><h1>Hate Speech Detection System</h1><div class="muted"><small>TF-IDF + Linear SVM</small></div></div></div>
+  <div class="tools"><button class="ghost" id="theme" type="button"></button>
+  <nav>
+    <button class="on" data-view="analyze">Analyze text</button>
+    <button data-view="batch">Bulk check</button>
+    <button data-view="performance">Performance</button>
+    <button data-view="about">About</button>
+  </nav></div>
+</header>
+
+<section id="analyze" class="view on">
+  <div class="grid">
+    <div class="stack">
+      <div class="card">
+        <h2>Enter a tweet or comment</h2>
+        <textarea id="text" maxlength="{{ max_chars }}" placeholder="Type or paste English text here…" aria-label="Text to analyze"></textarea>
+        <div class="row"><small class="muted"><span id="count">0</span>/{{ max_chars }} characters</small>
+          <button class="primary" id="go">Analyze</button></div>
+        <div class="chips">
+          <button class="ghost" data-example="I really appreciate your help and support">Friendly example</button>
+          <button class="ghost" data-example="Shut up you stupid bitch">Insult example</button>
+        </div>
+        <div class="error" id="error" role="alert"></div>
+      </div>
+      <div class="card hidden" id="why">
+        <h2>Why this result: most influential words</h2>
+        <div id="words"></div>
+        <small class="muted">Green pushed towards the chosen class, red pushed against it.</small>
+      </div>
+    </div>
+    <div class="card" aria-live="polite">
+      <h2>Result</h2>
+      <p class="muted" id="empty">The result will appear here.</p>
+      <div id="result" class="hidden">
+        <div class="verdict" id="verdict"><small class="muted">Detected class</small><b id="label"></b><span id="advice"></span></div>
+        <h2 style="margin-top:22px">SVM decision scores</h2>
+        <div id="scores"></div>
+        <small class="muted">The highest score wins. These are not probabilities.</small>
+        <p class="muted"><small>Cleaned text: <span id="cleaned"></span></small></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="batch" class="view">
+  <div class="card">
+    <h2>Check many texts at once</h2>
+    <label class="drop" id="drop">Drop a CSV file here, or choose one
+      <input type="file" id="file" accept=".csv">
+      <small class="muted">Text column named tweet, text or comment · up to {{ max_rows }} rows, {{ max_mb }} MB</small></label>
+    <div class="error" id="batchError" role="alert"></div>
+  </div>
+  <div id="batchResult" class="hidden" style="margin-top:18px">
+    <div class="stats" id="batchStats"></div>
+    <div class="grid split">
+      <div class="card"><h2>Share by class</h2><div class="donut" id="donut"><div id="total"></div></div><div id="legend"></div></div>
+      <div class="card">
+        <div class="row" style="margin:0 0 10px"><h2 style="margin:0">Results</h2><button class="ghost" id="download">Download CSV</button></div>
+        <div class="scroll"><table><thead><tr><th>Text</th><th>Class</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <small class="muted" id="note"></small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="performance" class="view">
+  <div class="stats">
+    <div class="stat">Accuracy<b>89.09%</b></div><div class="stat">Macro precision<b>73.04%</b></div>
+    <div class="stat">Macro recall<b>77.78%</b></div><div class="stat">Macro F1<b>75.16%</b></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>Per class (4,957 test tweets)</h2><div class="scroll"><table>
+      <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+      <tr><td>Hate Speech</td><td>44.55%</td><td>48.60%</td><td>46.49%</td></tr>
+      <tr><td>Offensive Language</td><td>95.62%</td><td>91.12%</td><td>93.32%</td></tr>
+      <tr><td>Neither</td><td>78.95%</td><td>93.64%</td><td>85.67%</td></tr></table></div></div>
+    <div class="card"><h2>Confusion matrix</h2><div class="scroll"><table id="matrix"></table></div>
+      <small class="muted">Rows are actual classes, columns are predicted.</small></div>
+  </div>
+  <div class="card" style="margin-top:18px"><h2>Test on unseen source: HateXplain</h2>
+    <p>On 20,108 posts, without retraining, accuracy was <b>44.43%</b> and macro F1 <b>43.9%</b>. The model carries over poorly to data from other sources.</p></div>
+</section>
+
+<section id="about" class="view">
+  <div class="grid">
+    <div class="card"><h2>How it works</h2>
+      <p>1. Text is lowercased and links, usernames and punctuation are removed.</p>
+      <p>2. TF-IDF turns it into numbers using {{ vocabulary }} known words.</p>
+      <p>3. A class-balanced linear SVM scores the three classes.</p>
+      <p class="muted">Trained on the Davidson et al. (2017) Twitter dataset.</p></div>
+    <div class="card"><h2>Use with care</h2>
+      <p>This is an aid for human moderators, not a replacement. It misses about half of hate speech in testing and cannot understand sarcasm or context.</p>
+      <p>English text only. Submitted text and files are not stored by this application.</p></div>
+  </div>
+</section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const CLASSES = ["Hate Speech","Offensive Language","Neither"];
+const COLOR = {"Hate Speech":"var(--hate)","Offensive Language":"var(--off)","Neither":"var(--ok)","Not recognised":"var(--unk)"};
+const ADVICE = {"Hate Speech":"Send to a moderator for review.","Offensive Language":"Contains abusive or rude language.","Neither":"No hate or offensive language detected."};
+function el(tag, cls, text){const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e;}
+function bar(name, value, left, width, color, centred){
+  const row=el("div","bar"), track=el("div","track"), fill=el("div","fill");
+  fill.style.cssText=`left:${left}%;width:${width}%;background:${color}`;
+  track.append(fill); if(centred) track.append(el("div","mid"));
+  row.append(el("span","",name), track, el("span","num",value)); return row;
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button,.view").forEach(e=>e.classList.remove("on"));
+  b.classList.add("on"); $(b.dataset.view).classList.add("on");
+});
+function showTheme(){$("theme").textContent=document.documentElement.dataset.theme==="light"?"🌙 Dark mode":"☀️ Light mode";}
+$("theme").onclick=()=>{
+  const next=document.documentElement.dataset.theme==="light"?"dark":"light";
+  document.documentElement.dataset.theme=next; showTheme();
+  try{localStorage.setItem("theme",next);}catch(e){}
+};
+showTheme();
+$("text").oninput=()=>$("count").textContent=$("text").value.length;
+document.querySelectorAll("[data-example]").forEach(b=>b.onclick=()=>{$("text").value=b.dataset.example;$("text").oninput();analyze();});
+async function call(url, options){
+  try{const r=await fetch(url,options); const data=await r.json(); if(!r.ok) throw new Error(data.error||"Request failed."); return data;}
+  catch(e){throw new Error(e instanceof SyntaxError||e instanceof TypeError?"Could not reach the server. Please try again.":e.message);}
+}
+async function analyze(){
+  $("error").textContent=""; $("go").disabled=true;
+  try{
+    if(!$("text").value.trim()){$("text").focus(); throw new Error("Please enter the text.");}
+    const d=await call("/api/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:$("text").value})});
+    $("empty").classList.add("hidden"); $("result").classList.remove("hidden"); $("why").classList.remove("hidden");
+    $("verdict").style.setProperty("--c",COLOR[d.label]); $("label").textContent=d.label; $("advice").textContent=d.weak?"Low confidence: the evidence is weak. Please review manually.":ADVICE[d.label];
+    $("cleaned").textContent=d.cleaned;
+    const top=Math.max(1,...Object.values(d.scores).map(Math.abs));
+    $("scores").replaceChildren(...CLASSES.map(n=>{const s=d.scores[n],w=50*Math.abs(s)/top;return bar(n,s.toFixed(2),s>=0?50:50-w,w,COLOR[n],true);}));
+    const m=Math.max(...d.words.map(w=>Math.abs(w.impact)))||1;
+    $("words").replaceChildren(...d.words.map(w=>{const s=50*Math.abs(w.impact)/m;return bar(w.word,w.impact.toFixed(2),w.impact>=0?50:50-s,s,w.impact>=0?"var(--ok)":"var(--hate)",true);}));
+  }catch(e){
+    $("error").textContent=e.message; $("result").classList.add("hidden"); $("why").classList.add("hidden"); $("empty").classList.remove("hidden");
+  }finally{$("go").disabled=false;}
+}
+$("go").onclick=analyze;
+
+let rows=[];
+async function upload(file){
+  if(!file) return;
+  $("batchError").textContent=""; $("batchResult").classList.add("hidden");
+  const form=new FormData(); form.append("file",file);
+  try{rows=(await call("/api/batch",{method:"POST",body:form})).rows;}
+  catch(e){$("batchError").textContent=e.message; return;}
+  const names=[...CLASSES,"Not recognised"], count=n=>rows.filter(r=>r.label===n).length;
+  $("batchStats").replaceChildren(...names.map(n=>{const s=el("div","stat",n);s.style.setProperty("--c",COLOR[n]);s.append(el("b","",count(n).toLocaleString()));return s;}));
+  let at=0; $("donut").style.background="conic-gradient("+names.map(n=>{const from=at;at+=100*count(n)/rows.length;return `${COLOR[n]} ${from}% ${at}%`;}).join(",")+")";
+  $("total").textContent=rows.length.toLocaleString();
+  $("legend").replaceChildren(...names.map(n=>bar(n,Math.round(100*count(n)/rows.length)+"%",0,100*count(n)/rows.length,COLOR[n])));
+  $("rows").replaceChildren(...rows.slice(0,300).map(r=>{const tr=el("tr"),td=el("td"),tag=el("span","tag",r.label);tag.style.setProperty("--c",COLOR[r.label]);td.append(tag);tr.append(el("td","",r.text),td);return tr;}));
+  $("note").textContent=rows.length>300?"Showing the first 300 rows. The download has all of them.":"";
+  $("batchResult").classList.remove("hidden");
+}
+$("file").onchange=()=>{upload($("file").files[0]);};
+const drop=$("drop");
+["dragover","dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.toggle("over",t==="dragover");if(t==="drop")upload(e.dataTransfer.files[0]);}));
+$("download").onclick=()=>{
+  // A leading quote stops spreadsheet programs from running text as a formula.
+  const q=v=>'"'+(/^[=+\-@]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"';
+  const blob=new Blob(["\ufefftext,prediction\n"+rows.map(r=>q(r.text)+","+q(r.label)).join("\n")],{type:"text/csv"});
+  const a=el("a"); a.href=URL.createObjectURL(blob); a.download="predictions.csv"; a.click(); URL.revokeObjectURL(a.href);
+};
+
+const matrix=[[139,119,28],[161,3497,180],[12,41,780]], short=["Hate","Offensive","Neither"];
+const head=el("tr"); head.append(el("th"),...short.map(n=>el("th","",n))); $("matrix").append(head);
+matrix.forEach((r,i)=>{const tr=el("tr");tr.append(el("td","",short[i]));const sum=r.reduce((a,b)=>a+b);
+  r.forEach(v=>{const td=el("td","cell",v.toLocaleString());td.style.background=`rgba(124,108,255,${0.08+0.85*v/sum})`;tr.append(td);});$("matrix").append(tr);});
+</script>
+</body>
+</html>
